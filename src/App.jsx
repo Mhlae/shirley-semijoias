@@ -1,17 +1,19 @@
 import { useState } from 'react'
+import { Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
 import CategoryScroller from './components/CategoryScroller'
 import ProductGrid from './components/ProductGrid'
 import PurchaseBar from './components/PurchaseBar'
 import Footer from './components/Footer'
+import Carousel from './components/Carousel'
+import ProductDetail from './pages/ProductDetail'
+import Favorites from './pages/Favorites'
 import categorias from './data/categorias.json'
 import produtos from './data/produtos.json'
 import { NUMERO_WHATSAPP } from './constants'
 import './App.css'
 
 function App() {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [categoriaAtiva, setCategoriaAtiva] = useState(null)
   const [produtosSelecionados, setProdutosSelecionados] = useState(() => new Set())
 
   const alternarSelecao = (produtoId) => {
@@ -26,6 +28,16 @@ function App() {
     })
   }
 
+  const removerSelecao = (produtoId) => {
+    setProdutosSelecionados((selecionados) => {
+      const atualizados = new Set(selecionados)
+      atualizados.delete(produtoId)
+      return atualizados
+    })
+  }
+
+  const limparSelecao = () => setProdutosSelecionados(new Set())
+
   const enviarParaWhatsApp = () => {
     const itens = produtos.filter((produto) => produtosSelecionados.has(produto.id))
     if (itens.length === 0) return
@@ -33,41 +45,60 @@ function App() {
     const mensagem = [
       'Olá! Tenho interesse nos seguintes produtos:',
       '',
-      ...itens.flatMap((produto) => [`• ${produto.nome}`, produto.imagem, '']),
+      ...itens.flatMap((produto) => [`• ${produto.nome}`, produto.categoria, produto.imagem, '']),
       'Aguardo o retorno. Obrigado!',
     ].join('\n')
     const link = `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(mensagem)}`
     window.open(link, '_blank')
   }
 
-  const produtosFiltrados = categoriaAtiva && categoriaAtiva !== 'TODOS'
-    ? produtos.filter((produto) => produto.categoria === categoriaAtiva)
-    : produtos
+  const produtosSelecionadosLista = produtos.filter((p) => produtosSelecionados.has(p.id))
 
   return (
     <div className="app" id="inicio">
-      <Header searchTerm={searchTerm} onSearchChange={setSearchTerm} />
+      <Header selecionados={produtosSelecionados.size} />
+
       <main className="app__main">
-        {categoriaAtiva ? (
-          <ProductGrid
-            produtos={produtosFiltrados}
-            searchTerm={searchTerm}
-            categoriaAtiva={categoriaAtiva === 'TODOS' ? null : categoriaAtiva}
-            onVoltar={() => setCategoriaAtiva(null)}
-            produtosSelecionados={produtosSelecionados}
-            onAlternarSelecao={alternarSelecao}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <div className="catalogo">
+                <Carousel />
+                <CategoryScroller categorias={categorias} />
+                <ProductGrid
+                  produtos={produtos}
+                  categoriaAtiva={null}
+                  produtosSelecionados={produtosSelecionados}
+                  onAlternarSelecao={alternarSelecao}
+                />
+              </div>
+            }
           />
-        ) : (
-          <CategoryScroller
-            categorias={categorias}
-            onSelectCategoria={setCategoriaAtiva}
+          <Route
+            path="/categoria/:nome"
+            element={
+              <ProductGrid
+                produtos={produtos}
+                categoriaAtiva={null}
+                produtosSelecionados={produtosSelecionados}
+                onAlternarSelecao={alternarSelecao}
+              />
+            }
           />
-        )}
+          <Route path="/produto/:id" element={<ProductDetail />} />
+          <Route path="/favoritos" element={<Favorites />} />
+        </Routes>
       </main>
+
       <PurchaseBar
         quantidade={produtosSelecionados.size}
         onComprar={enviarParaWhatsApp}
+        itens={produtosSelecionadosLista}
+        onRemover={removerSelecao}
+        onLimpar={limparSelecao}
       />
+
       <Footer />
     </div>
   )
