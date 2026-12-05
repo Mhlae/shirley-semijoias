@@ -1,57 +1,82 @@
+import { useMemo, useCallback } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import ProductCard from './ProductCard'
 import './ProductGrid.css'
 
-function ProductGrid({ produtos, searchTerm, categoriaAtiva, onVoltar, produtosSelecionados, onAlternarSelecao }) {
-  const normalizedSearch = searchTerm.trim().toLocaleLowerCase()
-  const produtosVisiveis = produtos.filter((produto) => (
-    !normalizedSearch || produto.nome.toLocaleLowerCase().includes(normalizedSearch)
-  ))
+function ProductGrid({ produtos, categoriaAtiva, produtosSelecionados, onAlternarSelecao }) {
+  const { nome: categoriaDaUrl } = useParams()
+  const navigate = useNavigate()
+
+  const categoriaEfetiva = categoriaAtiva || categoriaDaUrl || null
+
+  const produtosFiltrados = useMemo(() => {
+    if (!categoriaEfetiva || categoriaEfetiva === 'TODOS') return produtos
+    return produtos.filter((p) => p.categoria === categoriaEfetiva)
+  }, [produtos, categoriaEfetiva])
+
+  const produtosOrdenados = useMemo(() => {
+    return [...produtosFiltrados].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  }, [produtosFiltrados])
+
+  const handleAlternar = useCallback((id) => {
+    onAlternarSelecao(id)
+  }, [onAlternarSelecao])
+
+  const handleVoltar = useCallback(() => {
+    navigate('/')
+  }, [navigate])
+
+  const titulo = categoriaEfetiva ? categoriaEfetiva : 'Todos os produtos'
 
   return (
     <section className="products" id="produtos" aria-labelledby="products-title">
-      <button type="button" className="products__back-btn" onClick={onVoltar} aria-label="Voltar para categorias">
-        &lt;
-      </button>
       <div className="section-heading products__header">
         <div>
-          <p className="eyebrow">Seleção Shirley</p>
-          <h2 id="products-title">{categoriaAtiva || 'Todos os produtos'}</h2>
+          {categoriaEfetiva && categoriaEfetiva !== 'TODOS' ? (
+            <>
+              <button
+                type="button"
+                className="products__back-btn"
+                onClick={handleVoltar}
+                aria-label="Voltar para categorias"
+              >
+                <span aria-hidden="true">‹</span>
+              </button>
+              <div className="products__title-group">
+                <p className="eyebrow">Seleção Shirley</p>
+                <h2 id="products-title">{titulo}</h2>
+              </div>
+            </>
+          ) : (
+            <div className="products__title-group">
+              <p className="eyebrow">Seleção Shirley</p>
+              <h2 id="products-title">{titulo}</h2>
+            </div>
+          )}
         </div>
         <div className="products__controls">
-          <span className="product-count">{produtosVisiveis.length} peças</span>
+          <span className="product-count">{produtosOrdenados.length} peças</span>
         </div>
       </div>
-      {produtosVisiveis.length > 0 ? (
+
+      {produtosOrdenados.length > 0 ? (
         <div className="products__grid">
-          {produtosVisiveis.map((produto) => (
-            <article
+          {produtosOrdenados.map((produto) => (
+            <ProductCard
               key={produto.id}
-              className={`product-card${produtosSelecionados.has(produto.id) ? ' product-card--selected' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-pressed={produtosSelecionados.has(produto.id)}
-              onClick={() => onAlternarSelecao(produto.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onAlternarSelecao(produto.id)
-                }
-              }}
-            >
-              {produtosSelecionados.has(produto.id) && (
-                <span className="product-card__check" aria-hidden="true">✓</span>
-              )}
-              <div className="product-card__image-wrap">
-                <img src={produto.imagem} alt={produto.nome} loading="lazy" />
-              </div>
-              <h3 className="product-card__name">{produto.nome}</h3>
-            </article>
+              produto={produto}
+              selecionado={produtosSelecionados.has(produto.id)}
+              onAlternarSelecao={handleAlternar}
+              onToggleFavorito={() => {}}
+              isFavorito={false}
+            />
           ))}
         </div>
       ) : (
         <div className="empty-state">
           <span aria-hidden="true">⌕</span>
           <h3>Nenhuma peça encontrada</h3>
-          <p>Experimente buscar por outro nome.</p>
+          <p>Experimente outra categoria ou ajuste a busca.</p>
         </div>
       )}
     </section>
